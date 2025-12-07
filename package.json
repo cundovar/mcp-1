@@ -1,0 +1,27 @@
+{
+  "name": "cours-manager-mcp",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Serveur MCP pour gérer les cours, catégories, menus et QCM",
+  "main": "src/index.js",
+  "bin": {
+    "cours-manager-mcp": "./src/index.js"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js"
+  },
+  "keywords": [
+    "mcp",
+    "cours",
+    "e-learning"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.24.3",
+    "axios": "^1.13.2",
+    "dotenv": "^17.2.3",
+    "express": "^5.2.1"
+  }
+}

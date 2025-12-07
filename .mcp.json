@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "cours-manager": {
+      "command": "node",
+      "args": ["src/index.js"],
+      "env": {
+        "MCP_MODE": "stdio",
+        "SYMFONY_API_BASE_URL": "http://localhost:8080",
+        "SYMFONY_API_TOKEN": "lenine"
+      }
+    }
+  }
+}

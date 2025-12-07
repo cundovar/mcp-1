@@ -1,0 +1,628 @@
+{
+  "name": "cours-manager",
+  "version": "1.0.0",
+  "description": "MCP pour gérer les cours, catégories, menus et QCM d'une plateforme e-learning",
+  "entity_relationships": {
+    "description": "Hiérarchie des entités du système",
+    "hierarchy": [
+      "Category (thème principal: JavaScript, PHP, CSS...)",
+      "  └── Menu (navigation dans une catégorie)",
+      "        └── Page (conteneur avec slug unique)",
+      "              └── PageContent (section de cours)",
+      "                    └── PageBlock (bloc de contenu)"
+    ],
+    "notes": [
+      "Une Category peut avoir plusieurs Menus",
+      "Un Menu appartient à une seule Category et peut avoir plusieurs Pages",
+      "Une Page appartient à un Menu et peut avoir plusieurs PageContents",
+      "Un PageContent peut avoir plusieurs PageBlocks",
+      "Les QCM sont indépendants mais liés à une langue et un niveau"
+    ]
+  },
+  "tools": [
+    {
+      "name": "get_structure",
+      "description": "Obtenir la structure complète du site: toutes les catégories avec leurs menus et pages. Utile pour comprendre l'organisation avant de créer du contenu.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "include_contents": {
+            "type": "boolean",
+            "description": "Inclure aussi les contenus des pages (plus lourd)",
+            "default": false
+          },
+          "category_id": {
+            "type": "integer",
+            "description": "Filtrer par catégorie spécifique (optionnel)"
+          }
+        }
+      },
+      "examples": [
+        { "description": "Structure complète", "input": {} },
+        { "description": "Structure d'une catégorie avec contenus", "input": { "category_id": 1, "include_contents": true } }
+      ]
+    },
+    {
+      "name": "get_stats",
+      "description": "Obtenir les statistiques globales: nombre de catégories, menus, pages, contenus et QCM.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "examples": [
+        { "description": "Statistiques globales", "input": {} }
+      ]
+    },
+    {
+      "name": "manage_categories",
+      "description": "Gérer les catégories de cours. Une catégorie est le niveau le plus haut de l'organisation, regroupant des cours par thème (ex: 'JavaScript', 'PHP', 'CSS'). Créer une catégorie AVANT de créer des menus.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": ["list", "read", "create", "update", "delete"],
+            "description": "Action à effectuer sur les catégories"
+          },
+          "id": {
+            "type": "integer",
+            "description": "ID de la catégorie (requis pour read/update/delete)"
+          },
+          "data": {
+            "type": "object",
+            "description": "Données pour create/update",
+            "properties": {
+              "name": {
+                "type": "string",
+                "description": "Nom de la catégorie (ex: 'JavaScript', 'React', 'Node.js')",
+                "minLength": 2,
+                "maxLength": 100
+              },
+              "couleur": {
+                "type": "string",
+                "description": "Couleur hexadécimale pour l'affichage (ex: '#3498db')",
+                "pattern": "^#[0-9A-Fa-f]{6}$"
+              },
+              "description": {
+                "type": "string",
+                "description": "Description courte de la catégorie"
+              },
+              "visible": {
+                "type": "boolean",
+                "description": "Si la catégorie est visible sur le site",
+                "default": true
+              },
+              "positionMenusId": {
+                "type": "integer",
+                "description": "ID de la position dans le menu principal"
+              }
+            },
+            "required": ["name"]
+          }
+        },
+        "required": ["action"]
+      },
+      "examples": [
+        { "description": "Lister toutes les catégories", "input": { "action": "list" } },
+        { "description": "Créer une catégorie JavaScript", "input": { "action": "create", "data": { "name": "JavaScript", "couleur": "#f7df1e", "description": "Cours sur JavaScript vanilla" } } },
+        { "description": "Lire une catégorie", "input": { "action": "read", "id": 1 } },
+        { "description": "Mettre à jour une catégorie", "input": { "action": "update", "id": 1, "data": { "visible": false } } },
+        { "description": "Supprimer une catégorie", "input": { "action": "delete", "id": 1 } }
+      ]
+    },
+    {
+      "name": "manage_menus",
+      "description": "Gérer les menus de navigation. Un menu est un élément de navigation appartenant à une catégorie. Il contient des pages de cours. Créer un menu APRÈS avoir créé sa catégorie parente.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": ["list", "read", "create", "update", "delete"],
+            "description": "Action à effectuer sur les menus"
+          },
+          "id": {
+            "type": "integer",
+            "description": "ID du menu (requis pour read/update/delete)"
+          },
+          "filters": {
+            "type": "object",
+            "description": "Filtres pour l'action list",
+            "properties": {
+              "category_id": {
+                "type": "integer",
+                "description": "Filtrer par catégorie"
+              }
+            }
+          },
+          "data": {
+            "type": "object",
+            "description": "Données pour create/update",
+            "properties": {
+              "label": {
+                "type": "string",
+                "description": "Libellé affiché du menu (ex: 'Les bases', 'Fonctions', 'DOM')",
+                "minLength": 2,
+                "maxLength": 100
+              },
+              "categoryId": {
+                "type": "integer",
+                "description": "ID de la catégorie parente (requis à la création)"
+              },
+              "positionMenusId": {
+                "type": "integer",
+                "description": "ID de la position dans la navigation"
+              }
+            },
+            "required": ["label", "categoryId"]
+          }
+        },
+        "required": ["action"]
+      },
+      "examples": [
+        { "description": "Lister tous les menus", "input": { "action": "list" } },
+        { "description": "Lister les menus d'une catégorie", "input": { "action": "list", "filters": { "category_id": 1 } } },
+        { "description": "Créer un menu", "input": { "action": "create", "data": { "label": "Les bases de JavaScript", "categoryId": 1 } } },
+        { "description": "Mettre à jour un menu", "input": { "action": "update", "id": 5, "data": { "label": "Introduction à JavaScript" } } }
+      ]
+    },
+    {
+      "name": "manage_pages",
+      "description": "Gérer les pages de cours. Une page est un conteneur avec un slug unique (URL), appartenant à un menu. Elle contient des PageContents. Créer une page APRÈS avoir créé son menu parent.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": ["list", "read", "create", "update", "delete"],
+            "description": "Action à effectuer sur les pages"
+          },
+          "id": {
+            "type": "integer",
+            "description": "ID de la page (requis pour read/update/delete)"
+          },
+          "filters": {
+            "type": "object",
+            "description": "Filtres pour l'action list",
+            "properties": {
+              "menu_id": {
+                "type": "integer",
+                "description": "Filtrer par menu"
+              }
+            }
+          },
+          "data": {
+            "type": "object",
+            "description": "Données pour create/update",
+            "properties": {
+              "slug": {
+                "type": "string",
+                "description": "Identifiant URL unique (ex: 'introduction-javascript', 'variables-et-types')",
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                "minLength": 3,
+                "maxLength": 200
+              },
+              "menusId": {
+                "type": "integer",
+                "description": "ID du menu parent (requis à la création)"
+              }
+            },
+            "required": ["slug", "menusId"]
+          }
+        },
+        "required": ["action"]
+      },
+      "examples": [
+        { "description": "Lister toutes les pages", "input": { "action": "list" } },
+        { "description": "Lister les pages d'un menu", "input": { "action": "list", "filters": { "menu_id": 3 } } },
+        { "description": "Créer une page", "input": { "action": "create", "data": { "slug": "introduction-javascript", "menusId": 3 } } },
+        { "description": "Lire une page avec ses contenus", "input": { "action": "read", "id": 10 } }
+      ]
+    },
+    {
+      "name": "manage_page_contents",
+      "description": "Gérer le contenu des pages. Un PageContent est une section de cours avec un titre, du texte explicatif et du code. Peut contenir plusieurs PageBlocks pour organiser le contenu. C'est ici que se trouve le vrai contenu pédagogique.\n\nRÈGLES DE FORMATAGE HTML OBLIGATOIRES:\n- NE PAS utiliser le champ 'content' - il doit rester vide ou null\n- TOUT le cours HTML doit être dans le champ 'code'\n- Écrire le contenu en HTML pur SANS CSS\n- Structure: <main class=\"principal\"> contient tout le cours\n- Les titres de section doivent être en <h2>\n- Les blocs de code source doivent être dans <pre><code> SANS préciser la classe language (jamais de class=\"language-xxx\")\n- Utiliser des balises sémantiques: <p>, <ul>, <li>, <strong>, <em>\n- Format obligatoire pour code source: <pre><code>votre code ici</code></pre>",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": ["list", "read", "create", "update", "delete"],
+            "description": "Action à effectuer"
+          },
+          "id": {
+            "type": "integer",
+            "description": "ID du contenu (requis pour read/update/delete)"
+          },
+          "filters": {
+            "type": "object",
+            "description": "Filtres pour l'action list",
+            "properties": {
+              "page_id": {
+                "type": "integer",
+                "description": "Filtrer par page"
+              },
+              "type": {
+                "type": "string",
+                "description": "Filtrer par type de contenu"
+              }
+            }
+          },
+          "data": {
+            "type": "object",
+            "description": "Données pour create/update",
+            "properties": {
+              "title": {
+                "type": "string",
+                "description": "Titre de la section (ex: 'Qu'est-ce qu'une variable ?')"
+              },
+              "type": {
+                "type": "string",
+                "enum": ["lesson", "example", "exercise", "note", "warning", "tip"],
+                "description": "Type de contenu: lesson (leçon), example (exemple), exercise (exercice), note, warning (attention), tip (astuce)"
+              },
+              "content": {
+                "type": "string",
+                "description": "NE PAS UTILISER - Laisser vide ou null. Utiliser le champ 'code' à la place."
+              },
+              "code": {
+                "type": "string",
+                "description": "OBLIGATOIRE: TOUT le contenu HTML du cours doit être ici. Structure: <main class=\"principal\"><h2>Titre</h2><p>Texte...</p><pre><code>code source</code></pre></main>. NE JAMAIS mettre class=\"language-xxx\" dans <code>."
+              },
+              "visible": {
+                "type": "boolean",
+                "description": "Si le contenu est visible",
+                "default": true
+              },
+              "pageId": {
+                "type": "integer",
+                "description": "ID de la page parente (requis à la création)"
+              },
+              "categoryId": {
+                "type": "integer",
+                "description": "ID de la catégorie (pour référence)"
+              },
+              "menuId": {
+                "type": "integer",
+                "description": "ID du menu (pour référence)"
+              },
+              "pageBlocks": {
+                "type": "array",
+                "description": "NE PAS UTILISER - Utiliser le champ 'code' avec HTML complet à la place. Ce champ est déprécié.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "content": {
+                      "type": "string",
+                      "description": "NE PAS UTILISER"
+                    },
+                    "code": {
+                      "type": "string",
+                      "description": "NE PAS UTILISER"
+                    },
+                    "type": {
+                      "type": "string",
+                      "enum": ["text", "code", "image", "video"],
+                      "description": "NE PAS UTILISER"
+                    }
+                  }
+                }
+              }
+            },
+            "required": ["title", "pageId"]
+          }
+        },
+        "required": ["action"]
+      },
+      "examples": [
+        { "description": "Lister les contenus d'une page", "input": { "action": "list", "filters": { "page_id": 10 } } },
+        {
+          "description": "Créer une leçon complète (RESPECTER le format: tout dans 'code', pas de class language)",
+          "input": {
+            "action": "create",
+            "data": {
+              "title": "Introduction aux variables",
+              "type": "lesson",
+              "code": "<main class=\"principal\">\n  <h2>Qu'est-ce qu'une variable ?</h2>\n  <p>Une variable est un <strong>conteneur pour stocker des données</strong> en mémoire. Elle permet de conserver une valeur pour l'utiliser plus tard dans le programme.</p>\n  <h2>Déclaration d'une variable</h2>\n  <p>En JavaScript moderne, on utilise principalement :</p>\n  <ul>\n    <li><strong>let</strong> : pour les variables modifiables</li>\n    <li><strong>const</strong> : pour les constantes</li>\n  </ul>\n  <pre><code>let maVariable = 'Hello';\nconst PI = 3.14;</code></pre>\n</main>",
+              "pageId": 10
+            }
+          }
+        },
+        {
+          "description": "Créer un exemple avec code Python (sans class language)",
+          "input": {
+            "action": "create",
+            "data": {
+              "title": "Boucles en Python",
+              "type": "example",
+              "code": "<main class=\"principal\">\n  <h2>Parcourir une liste</h2>\n  <p>La boucle <em>for</em> permet d'itérer sur les éléments d'une liste.</p>\n  <pre><code>fruits = ['pomme', 'banane', 'orange']\nfor fruit in fruits:\n    print(fruit)</code></pre>\n</main>",
+              "pageId": 10
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "manage_qcm",
+      "description": "Gérer les QCM (questionnaires à choix multiples). Un QCM contient une question, plusieurs choix de réponse (dont une correcte), une explication de la solution, un niveau de difficulté et une langue de programmation associée.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": ["list", "read", "create", "update", "delete"],
+            "description": "Action à effectuer"
+          },
+          "id": {
+            "type": "integer",
+            "description": "ID du QCM (requis pour read/update/delete)"
+          },
+          "filters": {
+            "type": "object",
+            "description": "Filtres pour l'action list",
+            "properties": {
+              "language": {
+                "type": "string",
+                "description": "Filtrer par langue (ex: 'javascript', 'php', 'python')"
+              },
+              "difficulty": {
+                "type": "string",
+                "enum": ["débutant", "intermédiaire", "avancé"],
+                "description": "Filtrer par niveau de difficulté"
+              },
+              "limit": {
+                "type": "integer",
+                "description": "Nombre max de résultats",
+                "default": 20
+              }
+            }
+          },
+          "data": {
+            "type": "object",
+            "description": "Données pour create/update",
+            "properties": {
+              "titre": {
+                "type": "string",
+                "description": "La question du QCM (ex: 'Quelle méthode permet de parcourir un tableau ?')"
+              },
+              "solution": {
+                "type": "string",
+                "description": "Explication détaillée de la bonne réponse"
+              },
+              "languageQCMId": {
+                "type": "integer",
+                "description": "ID de la langue de programmation"
+              },
+              "niveauQCMId": {
+                "type": "integer",
+                "description": "ID du niveau de difficulté (1=débutant, 2=intermédiaire, 3=avancé)"
+              },
+              "choices": {
+                "type": "array",
+                "description": "Liste des choix de réponse (minimum 2, recommandé 4)",
+                "minItems": 2,
+                "maxItems": 6,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "question": {
+                      "type": "string",
+                      "description": "Texte du choix de réponse"
+                    },
+                    "isCorrect": {
+                      "type": "boolean",
+                      "description": "true si c'est la bonne réponse (une seule par QCM)"
+                    },
+                    "explication": {
+                      "type": "string",
+                      "description": "Explication pourquoi ce choix est correct/incorrect"
+                    }
+                  },
+                  "required": ["question", "isCorrect"]
+                }
+              }
+            },
+            "required": ["titre", "choices"]
+          }
+        },
+        "required": ["action"]
+      },
+      "examples": [
+        { "description": "Lister les QCM JavaScript", "input": { "action": "list", "filters": { "language": "javascript" } } },
+        { "description": "Lister les QCM débutant", "input": { "action": "list", "filters": { "difficulty": "débutant", "limit": 10 } } },
+        {
+          "description": "Créer un QCM complet",
+          "input": {
+            "action": "create",
+            "data": {
+              "titre": "Quelle méthode permet de parcourir un tableau en JavaScript ?",
+              "solution": "La méthode forEach() permet de parcourir chaque élément d'un tableau. Elle prend une fonction callback qui sera exécutée pour chaque élément.",
+              "languageQCMId": 1,
+              "niveauQCMId": 1,
+              "choices": [
+                { "question": "forEach()", "isCorrect": true, "explication": "forEach() est la méthode standard pour itérer sur un tableau" },
+                { "question": "loop()", "isCorrect": false, "explication": "loop() n'existe pas en JavaScript" },
+                { "question": "iterate()", "isCorrect": false, "explication": "iterate() n'est pas une méthode de tableau" },
+                { "question": "each()", "isCorrect": false, "explication": "each() existe en jQuery mais pas en JavaScript natif" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "search_content",
+      "description": "Rechercher dans tout le contenu des cours par mot-clé. Permet de trouver rapidement des pages, contenus ou QCM existants avant d'en créer de nouveaux.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Terme de recherche (ex: 'variable', 'fonction', 'boucle')",
+            "minLength": 2
+          },
+          "type": {
+            "type": "string",
+            "enum": ["all", "pages", "contents", "qcm", "categories", "menus"],
+            "description": "Type de contenu à rechercher",
+            "default": "all"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Nombre max de résultats",
+            "default": 20,
+            "maximum": 100
+          }
+        },
+        "required": ["query"]
+      },
+      "examples": [
+        { "description": "Recherche globale", "input": { "query": "variable" } },
+        { "description": "Recherche dans les QCM", "input": { "query": "tableau", "type": "qcm", "limit": 10 } },
+        { "description": "Recherche dans les contenus", "input": { "query": "fonction", "type": "contents" } }
+      ]
+    },
+    {
+      "name": "bulk_operations",
+      "description": "Effectuer des opérations en masse pour créer plusieurs éléments d'un coup. Utile pour initialiser une nouvelle catégorie avec ses menus et pages.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "operation": {
+            "type": "string",
+            "enum": ["create_course_structure", "duplicate_category", "reorder_menus"],
+            "description": "Type d'opération en masse"
+          },
+          "data": {
+            "type": "object",
+            "description": "Données selon l'opération",
+            "properties": {
+              "category": {
+                "type": "object",
+                "description": "Pour create_course_structure: données de la catégorie à créer",
+                "properties": {
+                  "name": { "type": "string" },
+                  "couleur": { "type": "string" },
+                  "description": { "type": "string" }
+                }
+              },
+              "menus": {
+                "type": "array",
+                "description": "Pour create_course_structure: liste des menus à créer",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "label": { "type": "string" },
+                    "pages": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "slug": { "type": "string" }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "source_category_id": {
+                "type": "integer",
+                "description": "Pour duplicate_category: ID de la catégorie à dupliquer"
+              },
+              "new_name": {
+                "type": "string",
+                "description": "Pour duplicate_category: nouveau nom"
+              }
+            }
+          }
+        },
+        "required": ["operation", "data"]
+      },
+      "examples": [
+        {
+          "description": "Créer une structure de cours complète",
+          "input": {
+            "operation": "create_course_structure",
+            "data": {
+              "category": {
+                "name": "TypeScript",
+                "couleur": "#3178c6",
+                "description": "Cours sur TypeScript"
+              },
+              "menus": [
+                {
+                  "label": "Introduction",
+                  "pages": [
+                    { "slug": "quest-ce-que-typescript" },
+                    { "slug": "installation-typescript" }
+                  ]
+                },
+                {
+                  "label": "Types de base",
+                  "pages": [
+                    { "slug": "types-primitifs" },
+                    { "slug": "interfaces" }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "api_endpoints": {
+    "base_url": "http://localhost:8000",
+    "authentication": {
+      "type": "bearer_token",
+      "header": "Authorization",
+      "description": "Token JWT pour les endpoints admin"
+    },
+    "endpoints": {
+      "categories": {
+        "list": { "method": "GET", "path": "/api/admin/categories" },
+        "read": { "method": "GET", "path": "/api/admin/categories/{id}" },
+        "create": { "method": "POST", "path": "/api/admin/categories" },
+        "update": { "method": "PUT", "path": "/api/admin/categories/{id}" },
+        "delete": { "method": "DELETE", "path": "/api/admin/categories/{id}" }
+      },
+      "menus": {
+        "list": { "method": "GET", "path": "/api/menus" },
+        "read": { "method": "GET", "path": "/api/menus/{id}" },
+        "create": { "method": "POST", "path": "/api/admin/menus" },
+        "update": { "method": "PUT", "path": "/api/admin/menus/{id}" },
+        "delete": { "method": "DELETE", "path": "/api/admin/menus/{id}" }
+      },
+      "pages": {
+        "list": { "method": "GET", "path": "/api/admin/pages" },
+        "read": { "method": "GET", "path": "/api/admin/pages/{id}" },
+        "create": { "method": "POST", "path": "/api/admin/pages" },
+        "update": { "method": "PUT", "path": "/api/admin/pages/{id}" },
+        "delete": { "method": "DELETE", "path": "/api/admin/pages/{id}" }
+      },
+      "page_contents": {
+        "list": { "method": "GET", "path": "/api/admin/page-contents" },
+        "read": { "method": "GET", "path": "/api/admin/page-contents/{id}" },
+        "create": { "method": "POST", "path": "/api/admin/page-contents" },
+        "update": { "method": "PUT", "path": "/api/admin/page-contents/{id}" },
+        "delete": { "method": "DELETE", "path": "/api/admin/page-contents/{id}" }
+      },
+      "qcm": {
+        "list": { "method": "GET", "path": "/api/qcm" },
+        "list_by_language": { "method": "GET", "path": "/api/qcm/language/{language}" },
+        "list_by_difficulty": { "method": "GET", "path": "/api/qcm/difficulty/{difficulty}" },
+        "read": { "method": "GET", "path": "/api/qcm/{id}" },
+        "create": { "method": "POST", "path": "/api/admin/qcm" },
+        "update": { "method": "PUT", "path": "/api/admin/qcm/{id}" },
+        "delete": { "method": "DELETE", "path": "/api/admin/qcm/{id}" }
+      },
+      "search": {
+        "global": { "method": "GET", "path": "/api/search?q={query}&type={type}&limit={limit}" }
+      },
+      "structure": {
+        "full": { "method": "GET", "path": "/api/structure" },
+        "stats": { "method": "GET", "path": "/api/stats" }
+      }
+    }
+  }
+}
